@@ -1,0 +1,38 @@
+services:
+  skipq:
+    build: .
+    ports:
+      - "3000:10000"
+    environment:
+      ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+      DATABASE_URL: sqlite:////data/skipq.db
+      SKIPQ_SEED_DEMO: "1"
+      VOICE_PROVIDER: mock
+      PAYMENT_PROVIDER: mock
+    volumes:
+      - skipq-data:/data
+    command:
+      - sh
+      - -ec
+      - |
+        if [ ! -s /data/compose.env ]; then
+          umask 077
+          python - <<'PY' > /data/compose.env.tmp
+        from secrets import token_urlsafe
+        from cryptography.fernet import Fernet
+
+        print("JWT_SECRET=" + token_urlsafe(48))
+        print("QR_HMAC_SECRET=" + token_urlsafe(48))
+        print("GATEWAY_ENCRYPTION_KEY=" + Fernet.generate_key().decode())
+        PY
+          mv /data/compose.env.tmp /data/compose.env
+        fi
+        set -a
+        . /data/compose.env
+        set +a
+        python -m alembic upgrade head
+        python -m app.seed --if-empty
+        exec python -m uvicorn app.main:app --host 0.0.0.0 --port 10000 --workers 1 --no-access-log
+
+volumes:
+  skipq-data:

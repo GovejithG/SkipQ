@@ -13,6 +13,18 @@ SkipQ is a voice-first ordering and kitchen queue for tea shops, bakeries, and s
 
 FastAPI and SQLAlchemy handle shop-scoped catalog, order, and payment state. The backend checks voice suggestions against the in-stock menu and calculates prices in integer paise. WebSockets deliver committed updates and replay missed events. The frontend uses React, TypeScript, Vite, and Tailwind CSS. Local setup uses SQLite and Alembic.
 
+## Run with Docker Compose
+
+From the repository root, run:
+
+```sh
+docker compose up --build
+```
+
+Open [SkipQ on port 3000](http://localhost:3000). The demo uses mock voice and payments and starts without a `.env` file or API keys. Compose generates internal signing keys and stores them alongside SQLite in its Docker volume.
+
+To try the customer-to-kitchen flow, open **Owner workspace**, register a shop with the sample tea-shop menu, and generate its signed customer link under **Providers & QR**. Use **Staff & devices** to enroll a Cashier and Kitchen device. Staff sign in through **Staff POS**.
+
 ## Run locally on Windows
 
 Use Python 3.11 or later and Node.js 20.19+ in the 20.x line, or Node.js 22.12 or later. The default setup uses mock voice and mock UPI and needs no provider keys.

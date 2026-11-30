@@ -1,16 +1,19 @@
 import asyncio
 from contextlib import asynccontextmanager, suppress
+from os import getenv
+from pathlib import Path
 from uuid import uuid4
 
 import httpx
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import sessionmaker
 from starlette.exceptions import HTTPException
-from starlette.responses import JSONResponse
+from starlette.responses import FileResponse, JSONResponse
 
-from app.config import Settings
+from app.config import BACKEND_DIR, Settings
 from app.db import make_engine
 from app.modules.auth_rbac import admin, customer, owner, pos
 from app.modules.kds_realtime import routes as kds
@@ -32,7 +35,7 @@ ERROR_CODES = {
 }
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, frontend_dir: Path | None = None) -> FastAPI:
     settings = settings if settings is not None else Settings()
     allowed_origins = settings.cors_origins()
 
@@ -109,7 +112,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     for router in (owner.router, admin.router, pos.router, customer.router, menu.router, orders.router, webhooks.router, voice.router, kds.router):
         app.include_router(router)
+
+    if frontend_dir is not None:
+        index = frontend_dir / "index.html"
+        if not index.is_file():
+            raise RuntimeError("The hosted mode requires a built frontend.")
+        app.mount("/assets", StaticFiles(directory=frontend_dir / "assets"), name="frontend-assets")
+
+        @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+        @app.api_route("/admin", methods=["GET", "HEAD"], include_in_schema=False)
+        @app.api_route("/admin/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
+        @app.api_route("/pos", methods=["GET", "HEAD"], include_in_schema=False)
+        @app.api_route("/pos/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
+        @app.api_route("/order/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
+        def frontend():
+            return FileResponse(index, headers={"Cache-Control": "no-cache"})
+
     return app
 
 
-app = create_app()
+app = create_app(frontend_dir=BACKEND_DIR.parent / "frontend" / "dist" if getenv("SKIPQ_SERVE_FRONTEND") == "1" else None)

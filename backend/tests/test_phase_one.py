@@ -9,9 +9,9 @@ from alembic.config import Config
 from sqlalchemy.exc import IntegrityError
 
 from app.db import make_engine
-from app.models import DeviceSession, MenuCategory, MenuItem, Order, OrderItem, Shop
+from app.models import DeviceSession, MenuCategory, MenuItem, Order, OrderItem, Shop, User
 from app.modules.ledger_reconciliation.tokens import next_daily_token
-from app.seed import DEMO_SHOP_ID, seed_demo
+from app.seed import DEMO_SHOP_ID, main as seed_command, seed_demo
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 BEFORE_MIDNIGHT = datetime(2026, 11, 29, 18, 29, 59, tzinfo=UTC)
@@ -82,6 +82,24 @@ def test_menu_category_migration_preserves_existing_catalog(migrated_db):
         assert connection.execute(sa.select(MenuCategory.id, MenuCategory.name).where(
             MenuCategory.shop_id == DEMO_SHOP_ID,
         ).order_by(MenuCategory.position)).all() == [("tea", "Teas"), ("snack", "Snacks")]
+
+
+@pytest.mark.parametrize("already_has_shop", [False, True])
+def test_startup_seed_only_creates_a_demo_in_an_empty_database(migrated_db, monkeypatch, already_has_shop):
+    engine, _ = migrated_db
+    monkeypatch.setenv("VOICE_PROVIDER", "sarvam")
+    monkeypatch.setenv("PAYMENT_PROVIDER", "mock")
+    if already_has_shop:
+        with engine.begin() as connection:
+            connection.execute(Shop.__table__.insert().values(id=OTHER_SHOP, name="Registered shop"))
+
+    seed_command(["--if-empty"])
+    seed_command(["--if-empty"])
+
+    with engine.connect() as connection:
+        assert connection.scalars(sa.select(Shop.id)).all() == [OTHER_SHOP if already_has_shop else DEMO_SHOP_ID]
+        assert connection.scalar(sa.select(sa.func.count()).select_from(MenuItem)) == (0 if already_has_shop else 6)
+        assert connection.scalar(sa.select(sa.func.count()).select_from(User)) == 0
 
 
 def test_token_allocation_rolls_back_and_is_atomic_across_connections(migrated_db):

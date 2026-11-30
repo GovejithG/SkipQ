@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: skipq-demo
+    runtime: docker
+    plan: free
+    region: singapore
+    autoDeployTrigger: "off"
+    healthCheckPath: /healthz
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        value: sqlite:///./skipq.db
+      - key: SKIPQ_SEED_DEMO
+        value: "1"
+      - key: PAYMENT_PROVIDER
+        value: mock
+      - key: JWT_SECRET
+        generateValue: true
+      - key: QR_HMAC_SECRET
+        generateValue: true
+      - key: GATEWAY_ENCRYPTION_KEY
+        generateValue: true

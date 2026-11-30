@@ -60,6 +60,17 @@ Run backend tests from `backend/` with `..\.venv\Scripts\python.exe -m pytest`. 
 
 For browser tests, run `npx.cmd playwright install chromium` once, then `npm.cmd run test:e2e` from `frontend/`. Set `$env:SKIPQ_E2E_BROWSER_CHANNEL = 'chrome'` before the test command to use installed Chrome. The suite starts its own local servers and temporary SQLite database with mock providers.
 
-The latest application verification passed 45 backend tests, 25 frontend tests, three Chrome journeys, and the production build. The Chrome journeys cover cash approval, kitchen tickets, reconnect, voice timeout fallback, and mock UPI recovery.
+The Chrome journeys cover cash approval, kitchen tickets, reconnect, voice timeout fallback, and mock UPI recovery. The hosted-mode smoke test also exercised a signed customer entry, cash approval, and Kitchen updates against the production frontend served by FastAPI.
+
+## Host the phone demo on Render
+
+The [Dockerfile](Dockerfile) builds the React frontend and runs it alongside FastAPI. The [Render Blueprint](render.yaml) uses a single free web service in Singapore with ephemeral SQLite. At startup, Alembic applies migrations and SkipQ seeds the sample tea counter and its six menu items if the database has no shops. Render supplies the HTTPS URL, which becomes the default allowed browser origin. [Render Blueprint reference](https://render.com/docs/blueprint-spec)
+
+1. In Render, create a Blueprint from the SkipQ repository and review that it lists one Free web service. Render generates separate secrets for authentication, QR signing, and gateway encryption. [Render Blueprint setup](https://render.com/docs/infrastructure-as-code)
+2. When the HTTPS service is healthy, open `/admin` and register your own demo shop with the sample menu. The startup seed creates catalog data only. Registering a shop gives you an Owner account that can generate a signed entry QR and enroll Cashier and Kitchen devices for that shop.
+3. Build the first rehearsal around mock voice and mock UPI. For live voice, set `VOICE_PROVIDER=sarvam`, `SARVAM_API_KEY`, and `SARVAM_AUDIO_RETENTION_VERIFIED=true` in Render after verifying retention. Keep the key in Render’s environment settings and leave `PAYMENT_PROVIDER=mock` for demo payments.
+4. Generate the customer entry QR from the hosted Admin page and scan it with your phone. Verify voice capture and cart review on the phone, cash approval on the laptop, and the itemized ticket in Kitchen.
+
+Render Free can spin down after 15 minutes without traffic. SQLite data, including registered shops, staff pairings, and orders, can reset after a spin-down, restart, or redeploy. The sample catalog is rebuilt on the next startup. For an additional HTTPS domain, set `ALLOWED_ORIGINS` to the exact allowed origins as a comma-separated list. [Render Free limits](https://render.com/docs/free)
 
 See [Architecture](docs/ARCHITECTURE.md) for provider, authentication, and event contracts, and the [build checklist](docs/TASKS.md) for phase history.

@@ -1,0 +1,13 @@
+---
+name: pricing-and-payment-guard
+description: "Use ONLY when touching order_pricing_engine, payment_webhooks, paise math, Razorpay Dynamic UPI QR, HMAC webhook verification, polling, downtime, refunds, or the local webhook simulator. Do NOT use for SQL migrations, shift reports, or voice transcript extraction."
+---
+
+# Pricing and payment guard
+
+1. Validate the shop catalog, stock, positive quantities, and modifiers. Calculate prices, parcel fees, taxes, and totals deterministically in integer paise. Persist the quote snapshot and flag orders above 15 total units or ₹2,000 (200,000 paise) for review.
+2. Bind checkout to the stored `shop_id`, `order_id`, quote, and currency. Create a Razorpay QR with `type: upi_qr`, `usage: single_use`, `fixed_amount: true`, and `payment_amount` in paise. Persist the QR identity and UTC `expires_at` on the checkout attempt and deduplicate the local checkout operation. Set a 3-to-5-minute TTL (default five minutes) via `close_by` and enforce the earlier of the local and returned provider deadlines. Apply the documented Payment Downtime check before offering UPI.
+3. Verify the HMAC over the exact raw webhook body with the shop's configured webhook secret. Process only a verified `qr_code.credited` with a matching provider account, stored QR, captured payment, amount, and currency. Deduplicate both event delivery and the underlying payment. Use Fetch QR polling for status and reconciliation and recover missing deliveries through verified webhook redelivery.
+4. Move `AWAITING_PAYMENT` to `PAID` only through the verified webhook or authenticated cashier cash approval. Commit the state change, daily token, and durable event together. Idempotent retries reuse the original outcome. Derive the token business date at allocation with `zoneinfo.ZoneInfo("Asia/Kolkata")` and store timestamps in UTC. Serialize expiry with settlement. At `now >= expires_at`, void stale UPI `AWAITING_PAYMENT` orders with `QR_EXPIRED`, close any open provider QR, and reject settlement. Reconcile verified late credits and pursue refunds idempotently without minting tokens or reopening expired orders.
+5. In `PAYMENT_PROVIDER=mock` expose a staff-only demo trigger that sends a locally signed mock webhook through the normal verification and idempotency path with isolated credentials. Preserve server-side verification in both provider modes.
+6. Check rounding, threshold boundaries, downtime, mismatched payments, duplicate/reordered deliveries, expiry/webhook races, settlement after expiry, and concurrent completion. Hand QR data and status to `$multi-ui-frontend-architect`. Use `docs/ARCHITECTURE.md` for provider references and the payment state contract.

@@ -46,6 +46,18 @@ function getStatus(id: string, refresh = false) {
   return api<PaymentOrder>("/api/order/orders/" + encodeURIComponent(id) + (refresh ? "?refresh_payment=true" : ""));
 }
 
+function PickupToken({ order }: { order: PaymentOrder }) {
+  const live = useFeed("/ws/order/" + order.order_id);
+  const status = live.view?.order?.status ?? order.status;
+
+  return <details className="customer-section">
+    <summary className="button secondary">Track token {tokenLabel(order.token_number)} · {PHASE[status]}</summary>
+    {live.announcement && <p role="status">{live.announcement}</p>}
+    {!live.sound && !isTerminal(status) && <button className="button secondary"
+      onClick={() => void live.enableSound()}>Enable ready chime</button>}
+  </details>;
+}
+
 export default function CustomerPage({ shop }: { shop: string }) {
   const [{ items: menu, categories, shop_name: shopName }, setMenu] = useState(() => readMenu(shop));
   const [session, setSession] = useState<"checking" | "ready" | "expired" | "offline">("checking");
@@ -58,6 +70,8 @@ export default function CustomerPage({ shop }: { shop: string }) {
   const [quote, setQuote] = useState<PaymentOrder | null>(null);
   const [quoteItems, setQuoteItems] = useState("");
   const [active, setActive] = useState<PaymentOrder | null>(null);
+  const [orderingAgain, setOrderingAgain] = useState(false);
+  const [previousOrders, setPreviousOrders] = useState<PaymentOrder[]>([]);
   const latestOrder = useRef<PaymentOrder | null>(null);
   const catalogRevision = useRef(-1);
   const menuSection = useRef<HTMLElement>(null);
@@ -74,6 +88,8 @@ export default function CustomerPage({ shop }: { shop: string }) {
   const clearSession = useCallback(() => {
     persistOrder(localStorage, null);
     setSession("expired");
+    setOrderingAgain(false);
+    setPreviousOrders([]);
     setCart([]);
     setVoice(null);
     setTapMenuOpen(false);
@@ -99,6 +115,12 @@ export default function CustomerPage({ shop }: { shop: string }) {
   const acceptOrder = useCallback((order: PaymentOrder) => {
     const current = latestOrder.current;
     if (order.shop_id !== shop || (current && current.order_id === order.order_id && current.version > order.version)) return;
+    if (current?.order_id !== order.order_id) {
+      if (current?.token_number != null && !isTerminal(current.status)) {
+        setPreviousOrders((orders) => [...orders, current]);
+      }
+      setOrderingAgain(false);
+    }
     latestOrder.current = order;
     setActive(order);
     persistOrder(localStorage, isTerminal(order.status) ? null : { shop_id: shop, order_id: order.order_id });
@@ -174,7 +196,7 @@ export default function CustomerPage({ shop }: { shop: string }) {
   }, [session, refreshMenu]);
 
   useEffect(() => {
-    if (!online || session !== "ready" || active) return;
+    if (!online || session !== "ready" || (active && !orderingAgain)) return;
     const checkStock = () => {
       if (!document.hidden) void refreshMenu().catch(() => {});
     };
@@ -184,7 +206,7 @@ export default function CustomerPage({ shop }: { shop: string }) {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", checkStock);
     };
-  }, [online, session, active, refreshMenu]);
+  }, [online, session, active, orderingAgain, refreshMenu]);
 
   useEffect(() => {
     if (voice && !voice.low_confidence) cartSection.current?.focus();
@@ -232,7 +254,7 @@ export default function CustomerPage({ shop }: { shop: string }) {
       requesting = true;
       try {
         const result = await getStatus(currentId, active.status === "AWAITING_PAYMENT" && active.payment_method === "UPI");
-        if (!stopped) acceptOrder(result);
+        if (!stopped && latestOrder.current?.order_id === currentId) acceptOrder(result);
       } catch (error) {
         if (!stopped && error instanceof ApiError && [401, 403, 404].includes(error.status)) clearSession();
       } finally { requesting = false; }
@@ -372,7 +394,16 @@ export default function CustomerPage({ shop }: { shop: string }) {
           {session === "offline" && <div className="inline-alert amber" role="status">
             The shop is unreachable. You can browse the saved menu, then reload to reconnect.
           </div>}
-          {active ? (
+          {previousOrders.map((order) => <PickupToken key={order.order_id} order={order} />)}
+          {active && orderingAgain && <div className="customer-section">
+            <button className="button secondary" onClick={() => setOrderingAgain(false)}>
+              Track token {tokenLabel(active.token_number)} · {PHASE[active.status]}
+            </button>
+            {live.announcement && <p role="status">{live.announcement}</p>}
+            {!live.sound && !isTerminal(active.status) && <button className="button secondary"
+              onClick={() => void live.enableSound()}>Enable ready chime</button>}
+          </div>}
+          {active && !orderingAgain ? (
             <>
               <section className={"thermal customer-slip state-" + active.status.toLowerCase()} aria-label="Live token">
                 <p>Your token</p>
@@ -400,11 +431,17 @@ export default function CustomerPage({ shop }: { shop: string }) {
                 </details>
               </>}
               {!live.sound && !isTerminal(active.status) && <button className="button secondary" onClick={() => void live.enableSound()}>Enable ready chime</button>}
-              {isTerminal(active.status) && <button className="button primary" onClick={() => {
-                latestOrder.current = null;
-                setActive(null); setQuote(null); setCart([]); setVoice(null); setNotice(""); setShowPayment(false);
-                setTapMenuOpen(false); setFallback("");
-              }}>Start another order</button>}
+              {(isTerminal(active.status) || active.token_number != null) &&
+                <button className="button primary" onClick={() => {
+                  const terminal = isTerminal(active.status);
+                  if (terminal) {
+                    latestOrder.current = null;
+                    setActive(null);
+                  }
+                  setOrderingAgain(!terminal);
+                  setQuote(null); setQuoteItems(""); setCart([]); setVoice(null); setNotice(""); setShowPayment(false);
+                  setTapMenuOpen(false); setFallback("");
+                }}>Start another order</button>}
               {live.connection === "reconnecting" && <p role="status">Reconnecting to the counter…</p>}
             </>
           ) : (

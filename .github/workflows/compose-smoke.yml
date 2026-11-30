@@ -1,0 +1,43 @@
+name: Docker Compose smoke test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  startup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start SkipQ without credentials
+        run: |
+          test ! -e .env
+          docker compose up --build -d
+          for attempt in {1..30}; do
+            if curl -fsS http://localhost:3000/healthz; then
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS http://localhost:3000/ | grep -iE '<title>.*skipq'
+          docker compose exec -T skipq python - <<'PY'
+          import sqlite3
+          from app.config import Settings
+
+          settings = Settings()
+          settings.validate_auth_settings()
+          assert settings.voice_provider == settings.payment_provider == "mock"
+          with sqlite3.connect("/data/skipq.db") as db:
+              assert db.execute("SELECT COUNT(*) FROM menu_items").fetchone()[0] == 6
+          PY
+      - name: Show startup logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Clean up runner containers
+        if: always()
+        run: docker compose down --volumes

@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800" role="img" aria-labelledby="title desc">
+  <title id="title">SkipQ architecture and order flow</title>
+  <desc id="desc">Three React interfaces share a FastAPI server on EC2. The numbered flow traces voice ordering through pricing, payment, and kitchen fulfillment. Itemized kitchen ticket components are highlighted.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#59687c"/>
+    </marker>
+    <style>
+      text { font-family: system-ui, sans-serif; fill: #202b3c; font-size: 15px }
+      .title { font-size: 38px; font-weight: 750 }
+      .heading { font-size: 19px; font-weight: 700 }
+      .name { font-size: 16px; font-weight: 700 }
+      .small { font-size: 14px; fill: #44556b }
+      .card { fill: #fff; stroke: #aebacc; stroke-width: 1.3 }
+      .ticket { fill: #e2f6ed; stroke: #428369; stroke-width: 1.5 }
+      .arrow { fill: none; stroke: #59687c; stroke-width: 1.8; marker-end: url(#arrow) }
+    </style>
+  </defs>
+
+  <rect width="1200" height="800" fill="#f4f7fb"/>
+  <text x="42" y="55" class="title">SkipQ architecture</text>
+  <text x="43" y="83" class="small">Voice ordering, payment confirmation, and kitchen fulfillment</text>
+  <text x="43" y="116" class="heading">Browser interfaces</text>
+  <text x="245" y="116" class="small">React · frontend/src/pages</text>
+
+  <rect x="42" y="129" width="356" height="74" rx="9" class="card"/>
+  <text x="60" y="157" class="name">Customer · /order</text>
+  <text x="60" y="183">Scan QR, speak, review, pay, track pickup</text>
+  <rect x="422" y="129" width="356" height="74" rx="9" class="ticket"/>
+  <text x="440" y="157" class="name">POS · /pos</text>
+  <text x="440" y="183">Cashier approvals and itemized kitchen tickets</text>
+  <rect x="802" y="129" width="356" height="74" rx="9" class="card"/>
+  <text x="820" y="157" class="name">Owner · /admin</text>
+  <text x="820" y="183">Menu, categories, staff, devices, and QR codes</text>
+
+  <rect x="42" y="240" width="1116" height="308" rx="12" fill="#e7edf7" stroke="#aebacc"/>
+  <path d="M220 203 V258 M600 203 V258 M980 203 V258" class="arrow"/>
+  <rect x="60" y="258" width="1080" height="56" rx="8" class="card"/>
+  <text x="78" y="282" class="heading">FastAPI · backend/app/main.py</text>
+  <text x="78" y="303" class="small">REST routes and WebSockets · config.py loads environment settings</text>
+  <text x="785" y="289" class="name">AWS EC2 · Docker</text>
+  <text x="785" y="307" class="small">Cloudflare Quick Tunnel provides public HTTPS</text>
+
+  <g>
+    <rect x="60" y="332" width="255" height="60" rx="8" class="card"/>
+    <text x="74" y="356" class="name">auth_rbac</text><text x="74" y="379" class="small">Signed QR, sessions, role checks</text>
+    <rect x="335" y="332" width="255" height="60" rx="8" class="card"/>
+    <text x="349" y="356" class="name">menu_catalog</text><text x="349" y="379" class="small">Categories, items, aliases, stock</text>
+    <rect x="610" y="332" width="255" height="60" rx="8" class="card"/>
+    <text x="624" y="356" class="name">voice_pipeline</text><text x="624" y="379" class="small">Sarvam ASR, extraction, and TTS</text>
+    <rect x="885" y="332" width="255" height="60" rx="8" class="card"/>
+    <text x="899" y="356" class="name">order_pricing_engine</text><text x="899" y="379" class="small">Catalog validation and paise totals</text>
+    <rect x="60" y="408" width="255" height="60" rx="8" class="card"/>
+    <text x="74" y="432" class="name">payment_webhooks</text><text x="74" y="455" class="small">Cash approval and mock UPI</text>
+    <rect x="335" y="408" width="255" height="60" rx="8" class="ticket"/>
+    <text x="349" y="432" class="name">kds_realtime</text><text x="349" y="455" class="small">Paid queue, status, and replay</text>
+    <rect x="610" y="408" width="255" height="60" rx="8" class="card"/>
+    <text x="624" y="432" class="name">ledger_reconciliation</text><text x="624" y="455" class="small">Ledger and reconciliation</text>
+    <rect x="885" y="408" width="255" height="60" rx="8" class="card"/>
+    <text x="899" y="432" class="name">SQLite · Docker volume</text><text x="899" y="455" class="small">Tenant data, orders, and tokens</text>
+  </g>
+  <rect x="60" y="486" width="525" height="43" rx="8" class="card"/>
+  <text x="75" y="513">External voice provider · Sarvam AI</text>
+  <rect x="610" y="486" width="530" height="43" rx="8" class="card"/>
+  <text x="625" y="513">Demo settlement · cashier-confirmed cash or simulated UPI</text>
+
+  <text x="42" y="581" class="heading">Order flow</text>
+  <g>
+    <rect x="42" y="597" width="356" height="59" rx="8" class="card"/>
+    <text x="56" y="621" class="name">1 · Scan the shop QR</text><text x="56" y="642" class="small">Verify the signature and open a customer session.</text>
+    <rect x="422" y="597" width="356" height="59" rx="8" class="card"/>
+    <text x="436" y="621" class="name">2 · Speak the order</text><text x="436" y="642" class="small">Transcribe speech and match in-stock items.</text>
+    <rect x="802" y="597" width="356" height="59" rx="8" class="card"/>
+    <text x="816" y="621" class="name">3 · Review the cart</text><text x="816" y="642" class="small">The backend calculates the price in paise.</text>
+    <rect x="802" y="674" width="356" height="59" rx="8" class="card"/>
+    <text x="816" y="698" class="name">4 · Confirm payment</text><text x="816" y="719" class="small">Approved cash or verified mock UPI issues a token.</text>
+    <rect x="422" y="674" width="356" height="59" rx="8" class="ticket"/>
+    <text x="436" y="698" class="name">5 · Send the kitchen ticket</text><text x="436" y="719" class="small">Kitchen sees the paid token, items, and quantities.</text>
+    <rect x="42" y="674" width="356" height="59" rx="8" class="card"/>
+    <text x="56" y="698" class="name">6 · Mark the order ready</text><text x="56" y="719" class="small">The customer sees the status update over WebSocket.</text>
+    <path d="M398 626 H420 M778 626 H800 M980 656 V672 M802 704 H780 M422 704 H400" class="arrow"/>
+  </g>
+  <rect x="42" y="756" width="18" height="18" rx="3" class="ticket"/>
+  <text x="70" y="770" class="small">Itemized kitchen ticket and delivery to POS</text>
+</svg>

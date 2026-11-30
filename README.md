@@ -62,15 +62,20 @@ For browser tests, run `npx.cmd playwright install chromium` once, then `npm.cmd
 
 The Chrome journeys cover cash approval, kitchen tickets, reconnect, voice timeout fallback, and mock UPI recovery. The hosted-mode smoke test also exercised a signed customer entry, cash approval, and Kitchen updates against the production frontend served by FastAPI.
 
-## Host the phone demo on Render
+## Hosted demo on AWS EC2
 
-The [Dockerfile](Dockerfile) builds the React frontend and runs it alongside FastAPI. The [Render Blueprint](render.yaml) uses a single free web service in Singapore with ephemeral SQLite. At startup, Alembic applies migrations and SkipQ seeds the sample tea counter and its six menu items if the database has no shops. Render supplies the HTTPS URL, which becomes the default allowed browser origin. [Render Blueprint reference](https://render.com/docs/blueprint-spec)
+The live demo runs on an Amazon EC2 instance in Sydney. The [Dockerfile](Dockerfile) builds the React frontend and serves it alongside FastAPI. A temporary Cloudflare Quick Tunnel provides HTTPS for microphone access on phones. The demo uses live Sarvam voice and simulated payments.
 
-1. In Render, create a Blueprint from the SkipQ repository and review that it lists one Free web service. Render generates separate secrets for authentication, QR signing, and gateway encryption. [Render Blueprint setup](https://render.com/docs/infrastructure-as-code)
-2. When the HTTPS service is healthy, open `/admin` and register your own demo shop with the sample menu. The startup seed creates catalog data only. Registering a shop gives you an Owner account that can generate a signed entry QR and enroll Cashier and Kitchen devices for that shop.
-3. Build the first rehearsal around mock voice and mock UPI. For live voice, set `VOICE_PROVIDER=sarvam`, `SARVAM_API_KEY`, and `SARVAM_AUDIO_RETENTION_VERIFIED=true` in Render after verifying retention. Keep the key in Render’s environment settings and leave `PAYMENT_PROVIDER=mock` for demo payments.
-4. Generate the customer entry QR from the hosted Admin page and scan it with your phone. Verify voice capture and cart review on the phone, cash approval on the laptop, and the itemized ticket in Kitchen.
+On startup, Alembic applies migrations and SkipQ seeds a sample tea counter if the SQLite database has no shops. The database lives on a Docker volume. The deployed Admin and POS use the EC2 database, so create the shop and pair its staff devices on the hosted site. Generate the signed customer QR from that shop's Admin page so its orders reach the same POS and Kitchen queue. A tunnel restart can change the public hostname and require a fresh link or QR.
 
-Render Free can spin down after 15 minutes without traffic. SQLite data, including registered shops, staff pairings, and orders, can reset after a spin-down, restart, or redeploy. The sample catalog is rebuilt on the next startup. For an additional HTTPS domain, set `ALLOWED_ORIGINS` to the exact allowed origins as a comma-separated list. [Render Free limits](https://render.com/docs/free)
+The repository also includes an optional [Render Blueprint](render.yaml) configured for a free web service with ephemeral SQLite.
+
+## Future improvements
+
+### Doorstep voice counter for laundry and dhobi pickups
+
+At the doorstep, a pickup worker sorting a bundle with both hands could say, “Four cotton shirts for wash and iron, one silk saree for dry cleaning with a coffee stain, and 3.5 kg of bedsheets.” SkipQ's voice pipeline could match garments and services to the business's rate card. An adapted pricing engine would calculate the price from garment counts and measured weights.
+
+The worker and customer would review the service categories, quantities, stain notes, price, and promised return date together. On confirmation, the app would save the agreed terms and send an itemized WhatsApp receipt before the bag leaves. Any later price or service change would require customer approval. The existing fulfillment workflow could track the order through processing and return delivery, giving both sides a record if an item is reclassified or a delivery date slips.
 
 See [Architecture](docs/ARCHITECTURE.md) for provider, authentication, and event contracts, and the [build checklist](docs/TASKS.md) for phase history.
